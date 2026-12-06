@@ -96,6 +96,21 @@ class EcosystemLockConsistency(unittest.TestCase):
             self.assertEqual(container.get("standing"), "BLOCKED")
             self.assertTrue(container.get("failure"))
 
+    def test_readme_container_standing_matches_lock(self) -> None:
+        container = self.lock["container"]
+        readme = (ROOT / "README.md").read_text()
+        self.assertIn(container["digest"], readme)
+        self.assertIn(container["tag"], readme)
+        if container.get("standing") == "ALIVE":
+            for phrase in (
+                "container publication still pending",
+                "historical evidence only",
+                "requires_republish = true",
+                "must be republished",
+                "must be republished before",
+            ):
+                self.assertNotIn(phrase, readme)
+
     def test_dated_catalog_is_not_promoted_to_alive(self) -> None:
         catalog = self.lock["catalog"]
         self.assertEqual(catalog.get("standing"), "PARTIAL_ALIVE")

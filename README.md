@@ -7,7 +7,7 @@
 
 Canonical governed composition root for the ggen ecosystem.
 
-> **Current release standing:** `ALIVE` for ecosystem `v26.10.1`. The composed `v26.10.1` GHCR image is published (`sha256:cf0612ae22425c94731dc7bc43ea857a02ab30910a4f91a80e9eb902e7f06004`, container run `36924410651`, 2026-10-01) and it was anonymously pulled and `ggen --version` executed in-container (`ggen 26.9.28`), the authoritative live standing is `ecosystem.lock.toml [container]`. Historical container digests remain evidence for their own subjects only; they do not establish standing for this release. See [docs/DEFINITION-OF-DONE.md](docs/DEFINITION-OF-DONE.md) for the full gate matrix.
+> **Current release standing:** `ALIVE` for ecosystem `v26.10.1`. The composed `v26.10.1` GHCR image is published (`sha256:cf0612ae22425c94731dc7bc43ea857a02ab30910a4f91a80e9eb902e7f06004`, container run `36924410651`, 2026-10-01) and it was anonymously pulled and `ggen --version` executed in-container (`ggen 26.9.28`); observed `2026-10-01T21:16:44Z`. The authoritative live standing is `ecosystem.lock.toml [container]`. Superseded container digests remain evidence for their own subjects only. See [docs/DEFINITION-OF-DONE.md](docs/DEFINITION-OF-DONE.md) for the full gate matrix.
 
 This repository owns ecosystem identity, composition, admission, closure, qualification, transport, and release standing. It does not absorb the source identity of `ggen`, `ggen-marketplace`, or independently versioned ecosystem repositories. `ggen` and `ggen-marketplace` are vendored as real git submodules (`vendor/ggen`, `vendor/ggen-marketplace`) rather than referenced only by URL+pinned-SHA in TOML.
 
@@ -61,7 +61,7 @@ A `Justfile` provides the fuller canonical operator surface (`just --list` for a
 
 The integration crown and published-release identities are intentionally separate.
 
-- Ecosystem release: `v26.10.1` (container publication still pending).
+- Ecosystem release: `v26.10.1` (container published; standing `ALIVE` per `ecosystem.lock.toml [container]`).
 - GGen published release: `v26.9.28` at
   `ff96f04e8c7b851e5cca53f3faf5ce1d5f43ce6e` (also the current
   `vendor/ggen` gitlink).
@@ -75,17 +75,18 @@ The integration crown and published-release identities are intentionally separat
 - GGen Igniter rolling crown:
   `0abed8a35db68c18bba6982b266dd7546c162d1c`, source version `26.9.30`.
 - Beam4PM rolling crown:
-  `7bad16ab4c20d0eeb90adca1c90a6f3f4d5900dc`, source version `26.9.30`.
+  `c3017e4283777927eb01b5049bfa8b07d4e6ac7b` (matches `ecosystem.lock.toml [beam4pm]` and the
+  `vendor/beam4pm` gitlink), source version `26.9.30`.
 - WASM4PM rolling crown:
   `a7352d818dbcaa15909833f13ac367dc5950a7a9`, source version `26.9.30`
   (per `Cargo.toml`; the npm `package.json` at the same SHA still reads
   `26.9.28`).
 - Marketplace pack: `packs/github-actions-pack` (sourced via local submodule
   `path =`, not `git =`/`version =`).
-- The digest currently retained in `ecosystem.lock.toml [container]` is
-  historical evidence only until the `v26.10.1` image is published and
-  independently admitted.
-- Historical composed-container digest: `sha256:b9e170233fe15d91003fbfc322786534d208fe8ac1b5c58cc0702d88d9ceeb3c` — **not currently admitted as pullable**; republish and re-crown are pending (lock `[container]` standing `BLOCKED` with `requires_republish = true`); the original manifest-unknown issue #146 is closed.
+- Current composed-container identity (`ecosystem.lock.toml [container]`): tag `v26.10.1`,
+  digest `sha256:cf0612ae22425c94731dc7bc43ea857a02ab30910a4f91a80e9eb902e7f06004`,
+  standing `ALIVE`, observed in container run `36924410651` at `2026-10-01T21:16:44Z`.
+- Superseded composed-container digest: `sha256:b9e170233fe15d91003fbfc322786534d208fe8ac1b5c58cc0702d88d9ceeb3c` — evidence for its own earlier subject only; it was not pullable at that time (issue #146, closed) and does not describe the current release.
 
 ## Seven-day frontier intake
 
@@ -121,7 +122,7 @@ Six semantic profiles are defined: `cloud-session`, `platform-engineering`, `pro
 
 ## GitHub-native cloud bootstrap
 
-`.github/workflows/ggen-ecosystem-sync.yml` is both a reusable `workflow_call` target and a manual `workflow_dispatch` rail. It checks out the exact candidate (with submodules), admits exact producer/pack identities, runs its `construct` job **inside** the pinned `ghcr.io/seanchatmangpt/ggen-ecosystem` container, executes `ggen sync run`, and captures deterministic replay evidence while keeping repository mutation authority outside the workflow (`contents: read` only). `.github/workflows/ggen-ecosystem-container.yml` builds and publishes that container from `vendor/ggen` + `vendor/ggen-marketplace` on tag push or manual dispatch. The workflow definition is present, but the current capsule must be republished before this path can regain `ALIVE` standing.
+`.github/workflows/ggen-ecosystem-sync.yml` is both a reusable `workflow_call` target and a manual `workflow_dispatch` rail. It checks out the exact candidate (with submodules), admits exact producer/pack identities, runs its `construct` job **inside** the pinned `ghcr.io/seanchatmangpt/ggen-ecosystem` container, executes `ggen sync run`, and captures deterministic replay evidence while keeping repository mutation authority outside the workflow (`contents: read` only). `.github/workflows/ggen-ecosystem-container.yml` builds and publishes that container from `vendor/ggen` + `vendor/ggen-marketplace` on tag push or manual dispatch. The current capsule (`v26.10.1`, digest `sha256:cf0612ae...f06004`) was published and observed successful in run `36924410651` at `2026-10-01T21:16:44Z`; live standing is read from `ecosystem.lock.toml [container]`.
 
 ## Provenance
 

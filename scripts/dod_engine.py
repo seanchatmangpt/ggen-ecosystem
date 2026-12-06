@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -21,14 +22,25 @@ def evaluate_live_dod() -> dict:
     cmd = ["bash", str(REPO_ROOT / "scripts" / "doctor.sh"), "--json"]
     proc = subprocess.run(cmd, cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     gates = []
+    parse_failures = 0
     for line in proc.stdout.splitlines():
         line = line.strip()
         if line.startswith("{") and line.endswith("}"):
             try:
-                gates = json.loads(line).get("gates", [])
+                parsed = json.loads(line).get("gates", [])
+            except (json.JSONDecodeError, AttributeError):
+                parse_failures += 1
+                continue
+            if parsed:
+                gates = parsed
                 break
-            except Exception:
-                pass
+
+    if not gates:
+        print(
+            f"REFUSED[DOD_NO_GATES]:parse_failures={parse_failures} doctor_rc={proc.returncode}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     total = len(gates)
     alive = sum(1 for g in gates if g["standing"] == "ALIVE")

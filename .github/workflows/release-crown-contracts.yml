@@ -40,8 +40,11 @@ jobs:
             | tee release-crown-report.json
 
       - name: Gate on admitted-green contract subset
+        env:
+          FULL_OUTCOME: ${{ steps.full.outcome }}
         run: |
           set -euo pipefail
+          echo "INFO full-suite outcome=${FULL_OUTCOME:-not-run} (informational, not gating)"
           EXCLUDED=(
             09-dod-pr-009-standing.json   # REFUSED:STANDING_DRIFT (row ALIVE, expected BLOCKED)
             10-dod-pr-010-standing.json   # REFUSED:STANDING_DRIFT (row ALIVE, expected UNKNOWN)

@@ -229,10 +229,11 @@ jobs:
         if: always()
         env:
           SYNC_EXIT_CODE: ${{ steps.sync.outputs.exit_code }}
+          SYNC_OUTCOME: ${{ steps.sync.outcome }}
         shell: bash
         run: |
-          if [[ "${SYNC_EXIT_CODE:-not-run}" != 0 ]]; then
-            echo "BUILD_BROKEN[GGEN_SYNC_RUN_FAILED]:${SYNC_EXIT_CODE:-not-run}" >&2
+          if [[ "${SYNC_EXIT_CODE:-not-run}" != 0 || "${SYNC_OUTCOME:-not-run}" != success ]]; then
+            echo "BUILD_BROKEN[GGEN_SYNC_RUN_FAILED]:exit=${SYNC_EXIT_CODE:-not-run}:outcome=${SYNC_OUTCOME:-not-run}" >&2
             exit 1
           fi
 

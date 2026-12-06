@@ -13,7 +13,7 @@ updated_at, and never edits workflows, ontology.ttl or CHANGELOG.md -- so a
 lawful crown bump stays admitted while a hand-made release bump must keep the
 workflow projection, its ontology source and the release record coherent.
 
-Codes (each is a falsifier with a mutation case in
+Codes (each is a falsifier; mutation cases live in
 tests/lock_contracts/test_lock_crown_court.py):
   LOCK_UNPARSEABLE            lock text is not TOML
   PIN_SHAPE                   a pin is not a lowercase 40-hex commit id
@@ -21,6 +21,9 @@ tests/lock_contracts/test_lock_crown_court.py):
   SUBMODULE_DUPLICATE         two lock entries claim one path
   GITLINK_PIN                 gitlink at rev != lock [submodules] commit
   SECTION_PIN                 per-producer section sha != [submodules] commit
+  SECTION_MISSING             a SECTION_PINS section/key is absent from the lock
+  SUBMODULE_UNLOCKED          a .gitmodules path has no [submodules] *_path key
+  SECTION_UNPINNED            a .gitmodules path has no SECTION_PINS row
   WORKFLOW_DEFAULT_MISSING    sync workflow lacks ggen_container_tag/marketplace_sha defaults
   WORKFLOW_CONTAINER_TAG      workflow ggen_container_tag default != lock [container].tag
   PROJECTION_PARITY           workflow input defaults != ontology.ttl source defaults
@@ -62,6 +65,7 @@ SECTION_PINS = (
     ("ggen_marketplace", "sha", "ggen_marketplace_commit"),
     ("pragprog_tps", "marketplace_sha", "ggen_marketplace_commit"),
     ("ggen_igniter", "sha", "ggen_igniter_commit"),
+    ("autofde_lab", "sha", "autofde_lab_commit"),
     ("beam4pm", "sha", "beam4pm_commit"),
     ("wasm4pm", "sha", "wasm4pm_commit"),
 )
@@ -160,11 +164,21 @@ def evaluate(inputs: dict) -> list[tuple[str, str]]:
     for section, key, sub_key in SECTION_PINS:
         value = lock.get(section, {}).get(key)
         if value is None:
+            out.append(("SECTION_MISSING", f"[{section}].{key} absent (pinned by [submodules].{sub_key})"))
             continue
         if not isinstance(value, str) or not SHA40.fullmatch(value):
             out.append(("PIN_SHAPE", f"[{section}].{key}={value!r}"))
         elif value != subs.get(sub_key):
             out.append(("SECTION_PIN", f"[{section}].{key}={value} [submodules].{sub_key}={subs.get(sub_key)}"))
+
+    pinned_sub_keys = {sub_key for _, _, sub_key in SECTION_PINS}
+    stem_by_path = {path: stem for stem, path in lock_paths.items()}
+    for path in sorted(inputs["gitmodules_paths"]):
+        stem = stem_by_path.get(path)
+        if stem is None:
+            out.append(("SUBMODULE_UNLOCKED", f"{path} has no [submodules] *_path key"))
+        elif f"{stem}_commit" not in pinned_sub_keys:
+            out.append(("SECTION_UNPINNED", f"{path}: no SECTION_PINS row for {stem}_commit"))
 
     release = lock.get("ggen", {}).get("release")
     container = lock.get("container", {})
@@ -250,8 +264,8 @@ def load_inputs(root: Path, rev: str = "HEAD") -> dict:
     base = None
     try:
         base = tomllib.loads(lock_text).get("base_main_sha")
-    except tomllib.TOMLDecodeError:
-        pass
+    except tomllib.TOMLDecodeError as exc:
+        print(f"REFUSED[LOCK_TOML_INVALID]:{exc}", file=sys.stderr)
     base_is_ancestor = False
     base_time = None
     if isinstance(base, str) and SHA40.fullmatch(base):

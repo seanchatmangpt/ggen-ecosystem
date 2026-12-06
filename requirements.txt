@@ -1,0 +1,2 @@
+# used by scripts/knowledge_source_court.py and ecosystem_profile_court.py
+rdflib>=7,<8

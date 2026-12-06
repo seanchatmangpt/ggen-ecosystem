@@ -13,6 +13,7 @@ import argparse
 import configparser
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -21,8 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / "ecosystem.lock.toml"
 
 
-def run(*args: str, cwd: Path = ROOT, check: bool = True) -> str:
-    cp = subprocess.run(args, cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+def run(*args: str, cwd: Path | None = None, check: bool = True) -> str:
+    # cwd resolves at call time so module-level ROOT can be repointed (tests).
+    cp = subprocess.run(
+        args, cwd=ROOT if cwd is None else cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env={**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"},
+    )
     if check and cp.returncode:
         raise SystemExit(f"COMMAND_FAILED[{cp.returncode}]: {' '.join(args)}\n{cp.stderr}")
     return cp.stdout
@@ -67,22 +72,41 @@ def remote_head(url: str) -> tuple[str, str]:
     return default_ref, head_sha
 
 
-def replace_exact_sha(path: Path, old: str, new: str) -> int:
-    if not path.exists() or old == new:
-        return 0
-    text = path.read_text()
-    count = text.count(old)
-    if count:
-        path.write_text(text.replace(old, new))
-    return count
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def update_lock_metadata(base_sha: str) -> None:
-    text = LOCK.read_text()
-    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    text = re.sub(r'^base_main_sha = "[0-9a-f]{40}"$', f'base_main_sha = "{base_sha}"', text, count=1, flags=re.M)
-    text = re.sub(r'^updated_at = "[^"]+"$', f'updated_at = "{now}"', text, count=1, flags=re.M)
-    LOCK.write_text(text)
+def apply_lock_pins(text: str, rows: list[dict]) -> str:
+    """Pure: replace each changed row's current pin with its latest in `text`.
+
+    Preflights every changed pin before any replacement so a missing pin blocks
+    with the input untouched.
+    """
+    changed = [row for row in rows if row.get("changed")]
+    for row in changed:
+        if row["current"] not in text:
+            raise SystemExit(f"CROWN_BLOCKED[LOCK_PIN_NOT_FOUND]:{row['path']}:{row['current']}")
+    for row in changed:
+        text = text.replace(row["current"], row["latest"])
+    return text
+
+
+def stamp_lock_metadata(text: str, base_sha: str, now: str) -> str:
+    """Pure: stamp base_main_sha and updated_at; block if either key is absent."""
+    text, n_base = re.subn(
+        r'^base_main_sha = "[0-9a-f]{40}"$', f'base_main_sha = "{base_sha}"', text, count=1, flags=re.M)
+    text, n_at = re.subn(
+        r'^updated_at = "[^"]+"$', f'updated_at = "{now}"', text, count=1, flags=re.M)
+    if not n_base or not n_at:
+        missing = [k for k, n in (("base_main_sha", n_base), ("updated_at", n_at)) if not n]
+        raise SystemExit(f"CROWN_BLOCKED[LOCK_METADATA_NOT_FOUND]:{','.join(missing)}")
+    return text
+
+
+def workflow_guard() -> None:
+    dirty = run("git", "status", "--porcelain", "--", ".github/workflows", check=False).strip()
+    if dirty:
+        raise SystemExit(f"CROWN_BLOCKED[WORKFLOW_MUTATION_OUTSIDE_AUTHORITY]:{dirty}")
 
 
 def plan() -> dict:
@@ -102,6 +126,12 @@ def plan() -> dict:
 
 
 def apply(doc: dict) -> None:
+    # Compute the new lock text and guard BEFORE any submodule mutation.
+    new_text = None
+    if doc["changed_count"]:
+        new_text = apply_lock_pins(LOCK.read_text(), doc["submodules"])
+        new_text = stamp_lock_metadata(new_text, doc["base_sha"], _now())
+    workflow_guard()
     for row in doc["submodules"]:
         if not row["changed"]:
             continue
@@ -109,14 +139,12 @@ def apply(doc: dict) -> None:
         run("git", "submodule", "update", "--init", "--depth", "1", "--", path)
         run("git", "fetch", "--depth", "1", "origin", row["default_ref"], cwd=ROOT / path)
         run("git", "checkout", "--detach", row["latest"], cwd=ROOT / path)
-        replaced = replace_exact_sha(LOCK, row["current"], row["latest"])
-        if replaced == 0:
-            raise SystemExit(f"CROWN_BLOCKED[LOCK_PIN_NOT_FOUND]:{path}:{row['current']}")
-    if doc["changed_count"]:
-        update_lock_metadata(doc["base_sha"])
+    if new_text is not None:
+        LOCK.write_text(new_text)
     # Strong runtime invariant: hourly crown reconciliation must never require
     # workflow-write authority.
-    workflow_diff = run("git", "diff", "--name-only", "--", ".github/workflows", check=False).strip()
+    # `status --porcelain` (not `diff --name-only`) so untracked workflow files are seen too.
+    workflow_diff = run("git", "status", "--porcelain", "--", ".github/workflows", check=False).strip()
     if workflow_diff:
         raise SystemExit(f"CROWN_BLOCKED[WORKFLOW_MUTATION_OUTSIDE_AUTHORITY]:{workflow_diff}")
 

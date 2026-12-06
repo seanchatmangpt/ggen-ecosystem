@@ -42,6 +42,10 @@ latest_published_release = "v26.8.27"
 matching_version_tag_observed = false
 role = "BEAM-native reconciliation, Reactor coordination, Igniter actuation, OCEL emission, planning boundary, receipts and replay"
 
+[autofde_lab]
+sha = "71de04a60db723764fab5afe042b42937b471e0e"
+repository = "https://github.com/seanchatmangpt/autofde-lab"
+
 [beam4pm]
 sha = "c3017e4283777927eb01b5049bfa8b07d4e6ac7b"
 version = "26.9.30"

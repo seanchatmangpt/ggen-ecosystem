@@ -16,7 +16,9 @@ import datetime as dt
 import os
 import pathlib
 import statistics
+import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -83,6 +85,26 @@ class LockCrownCourt(unittest.TestCase):
         inputs = self.mutated()
         inputs["lock_text"] += "\n[container\n"
         self.assertEqual(codes(inputs), {"LOCK_UNPARSEABLE"})
+
+    def test_cli_refuses_malformed_lock_with_nonzero_exit(self) -> None:
+        """Real CLI run on a scratch git repo whose lock is malformed TOML."""
+        with tempfile.TemporaryDirectory() as tmp:
+            scratch = pathlib.Path(tmp)
+            for name in ("ecosystem.lock.toml", ".gitmodules", "ontology.ttl", "CHANGELOG.md", court.SYNC_WORKFLOW):
+                dest = scratch / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text((ROOT / name).read_text() if name != "ecosystem.lock.toml" else "[container\n")
+            git_env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+            for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "scratch"]):
+                subprocess.run(["git", *args], cwd=scratch, env=git_env, check=True, capture_output=True)
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "lock_crown_court.py"), "--root", str(scratch)],
+                capture_output=True, text=True,
+            )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("LOCK_UNPARSEABLE", proc.stdout)
+        self.assertIn("REFUSED[LOCK_TOML_INVALID]", proc.stderr)
 
     def test_uppercase_pin_is_refused(self) -> None:
         lock = court.tomllib.loads(self.real["lock_text"])
@@ -174,7 +196,44 @@ class LockCrownCourt(unittest.TestCase):
     def test_submodule_missing_from_lock_is_refused(self) -> None:
         inputs = self.mutated()
         inputs["gitmodules_paths"] = inputs["gitmodules_paths"] + ["vendor/unlocked"]
-        self.assertEqual(codes(inputs), {"SUBMODULE_SET"})
+        self.assertEqual(codes(inputs), {"SUBMODULE_SET", "SUBMODULE_UNLOCKED"})
+
+    def test_missing_autofde_section_is_refused(self) -> None:
+        inputs = self.mutated()
+        lines = inputs["lock_text"].split("\n")
+        start = lines.index("[autofde_lab]")
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
+        inputs["lock_text"] = "\n".join(lines[:start] + lines[end:])
+        self.assertEqual(codes(inputs), {"SECTION_MISSING"})
+
+    def test_locked_submodule_without_section_pin_row_is_refused(self) -> None:
+        """A fully locked + gitlinked submodule with no SECTION_PINS row is SECTION_UNPINNED."""
+        inputs = self.replace_lock(
+            self.mutated(),
+            "[submodules]\n",
+            f'[submodules]\nzz_unpinned_path = "vendor/zz-unpinned"\nzz_unpinned_commit = "{"5" * 40}"\n',
+        )
+        inputs["gitmodules_paths"] = inputs["gitmodules_paths"] + ["vendor/zz-unpinned"]
+        inputs["gitlinks"]["vendor/zz-unpinned"] = "5" * 40
+        self.assertEqual(codes(inputs), {"SECTION_UNPINNED"})
+
+    def test_crown_run_skips_lfs_smudge(self) -> None:
+        """Real subprocess through crown-submodules.run(): the child sees GIT_LFS_SKIP_SMUDGE=1.
+
+        The ambient variable is removed first so an exporting environment cannot
+        make the assertion vacuous.
+        """
+        import importlib.util
+        from unittest import mock
+
+        spec = importlib.util.spec_from_file_location("crown_submodules", ROOT / "scripts" / "crown-submodules.py")
+        crown = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(crown)
+        with mock.patch.dict(os.environ):
+            os.environ.pop("GIT_LFS_SKIP_SMUDGE", None)
+            self.assertNotIn("GIT_LFS_SKIP_SMUDGE", os.environ)
+            seen = crown.run("sh", "-c", 'printf %s "$GIT_LFS_SKIP_SMUDGE"')
+        self.assertEqual(seen, "1")
 
     def test_lock_entry_without_submodule_is_refused(self) -> None:
         inputs = self.mutated()

@@ -247,8 +247,9 @@ ex:enforce
     gha:stepName "Enforce GGen sync standing" ;
     gha:condition "always()" ;
     gha:envVar "SYNC_EXIT_CODE: ${{ steps.sync.outputs.exit_code }}" ;
-    gha:runCommand """if [[ "${SYNC_EXIT_CODE:-not-run}" != 0 ]]; then
-  echo "BUILD_BROKEN[GGEN_SYNC_RUN_FAILED]:${SYNC_EXIT_CODE:-not-run}" >&2
+    gha:envVar "SYNC_OUTCOME: ${{ steps.sync.outcome }}" ;
+    gha:runCommand """if [[ "${SYNC_EXIT_CODE:-not-run}" != 0 || "${SYNC_OUTCOME:-not-run}" != success ]]; then
+  echo "BUILD_BROKEN[GGEN_SYNC_RUN_FAILED]:exit=${SYNC_EXIT_CODE:-not-run}:outcome=${SYNC_OUTCOME:-not-run}" >&2
   exit 1
 fi""" .
 
