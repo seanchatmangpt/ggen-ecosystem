@@ -1,0 +1,130 @@
+# PROPOSED refresh of ecosystem.lock.toml (WI-022). Not live: apply only together with the
+# vendor/ggen and vendor/ggen-marketplace gitlink bumps. See ops/LOCK_REFRESH_NOTES.md.
+# Values marked "BLOCKED:" could not be computed read-only and must be filled before apply.
+# Crown court RELEASE_IDENTITY needs [container].tag == [ggen].release: this file cannot pass
+# until the container is republished as v26.11.5. See ops/LOCK_REFRESH_NOTES.md (Blocking step).
+# release_tag_sha below is UNVERIFIED (not peeled; tag ref file holds ce46f551...).
+version = 3
+base_main_sha = "8a40be58b679f1cff4b05bb429359db4cf70b1b6"
+updated_at = "BLOCKED: set to UTC time of the applying commit"
+
+[ggen]
+release = "v26.11.5"
+commit_sha = "a55342cc4359545f1e965b3a66435a6de8875274"
+upstream_release = "v26.11.5"
+release_tag_sha = "193cc9eb38f38538fc3b0cd37aa5eb3192e4ac51"
+observed_executable_evidence = "installed /Users/sac/.local/bin/ggen reports ggen 26.11.5 (darwin); commit_sha is 89 commits beyond tag v26.11.5"
+linux_x86_64_asset_sha256 = "BLOCKED: no v26.11.5 linux asset hash observed"
+observed_executable_sha256 = "2a8ed6c2cf5c15e293e7d3242e8953ef2a1b246a9cd51a923d9ac69f8c1f3f28"
+aarch64_apple_darwin_asset_sha256 = "BLOCKED: observed_executable_sha256 is the installed binary, not the release asset hash"
+
+[consumer_manufacture]
+release = "v26.8.27"
+linux_x86_64_asset = "ggen-x86_64-unknown-linux-gnu.tar.gz"
+linux_x86_64_asset_sha256 = "ab442ced90a9836fd4eb07a5d61eb58293843cd515d864699fc0d0453444a035"
+source = "existing exact-release path proven by .github/workflows/supply-chain-manufacture.yml"
+
+[ggen_marketplace]
+sha = "28a5eda8765d7aef0c99485a939a1f4c739af7f1"
+repository = "https://github.com/seanchatmangpt/ggen-marketplace"
+latest_published_release = "BLOCKED: v26.9.30 is the last observed; refresh from GitHub releases"
+latest_published_release_sha = "BLOCKED: tied to latest_published_release"
+role = "reusable executable-knowledge packs and templates"
+
+[pragprog_tps]
+pack = "packs/pragmatic-programmer-sparql-pack"
+version = "0.2.1"
+marketplace_sha = "28a5eda8765d7aef0c99485a939a1f4c739af7f1"
+active_courts = 100
+mode = "automatic-andon"
+strict_mode = "workflow_dispatch strict=true"
+workflow = ".github/workflows/pragprog-tps.yml"
+receipt_schema = "https://ggen.dev/receipts/pragprog-tps/v1"
+
+[ggen_igniter]
+sha = "bf06b03e67253cedba200d99544f2ac7adffe24f"
+repository = "https://github.com/seanchatmangpt/ggen_igniter"
+version = "26.9.30"
+latest_published_release = "v26.8.27"
+matching_version_tag_observed = false
+role = "BEAM-native reconciliation, Reactor coordination, Igniter actuation, OCEL emission, planning boundary, receipts and replay"
+
+[autofde_lab]
+sha = "71de04a60db723764fab5afe042b42937b471e0e"
+repository = "https://github.com/seanchatmangpt/autofde-lab"
+
+[beam4pm]
+sha = "c3017e4283777927eb01b5049bfa8b07d4e6ac7b"
+version = "26.9.30"
+repository = "https://github.com/seanchatmangpt/beam4pm"
+matching_version_tag_observed = false
+role = "BEAM-first process mining and process intelligence runtime"
+container_root = "/opt/beam4pm"
+
+[wasm4pm]
+sha = "a7352d818dbcaa15909833f13ac367dc5950a7a9"
+repository = "https://github.com/seanchatmangpt/wasm4pm"
+version = "26.9.30"
+latest_published_release = "v26.9.30"
+matching_version_tag_observed = false
+role = "evidence-oriented process-mining platform with POWL execution and replayable WASM evidence"
+standing = "PARTIAL_ALIVE"
+
+[submodules]
+ggen_path = "vendor/ggen"
+ggen_commit = "a55342cc4359545f1e965b3a66435a6de8875274"
+ggen_marketplace_path = "vendor/ggen-marketplace"
+ggen_marketplace_commit = "28a5eda8765d7aef0c99485a939a1f4c739af7f1"
+autofde_lab_path = "vendor/autofde-lab"
+autofde_lab_commit = "71de04a60db723764fab5afe042b42937b471e0e"
+ggen_igniter_path = "vendor/ggen_igniter"
+ggen_igniter_commit = "bf06b03e67253cedba200d99544f2ac7adffe24f"
+beam4pm_path = "vendor/beam4pm"
+beam4pm_commit = "c3017e4283777927eb01b5049bfa8b07d4e6ac7b"
+wasm4pm_path = "vendor/wasm4pm"
+wasm4pm_commit = "a7352d818dbcaa15909833f13ac367dc5950a7a9"
+
+[composition]
+consumer_boundary = "ggen-ecosystem"
+compiler = "vendor/ggen"
+pack_catalog = "vendor/ggen-marketplace"
+beam_control_plane = "vendor/ggen_igniter"
+process_intelligence = "vendor/beam4pm"
+diagnosis_and_search = "vendor/autofde-lab"
+wasm_process_platform = "vendor/wasm4pm"
+rule = "consumers integrate ggen-ecosystem; direct compiler/catalog/control-plane/process-intelligence/diagnosis/WASM-process-platform pins are internal ecosystem concerns"
+
+[container]
+repository = "ghcr.io/seanchatmangpt/ggen-ecosystem"
+tag = "v26.10.1"
+digest = "sha256:cf0612ae22425c94731dc7bc43ea857a02ab30910a4f91a80e9eb902e7f06004"
+# Stale until the container is republished from the bumped gitlinks; tag/digest/observed_* below
+# describe the old image. BLOCKED: republish, then replace tag, digest and observed_success_*.
+standing = "UNKNOWN"
+observed_success_run = 36924410651
+observed_success_at = "2026-10-01T21:16:44Z"
+observed_success_head_sha = "e4be6fee4edecb2075a3a5a6863058051ecbed82"
+beam4pm_root = "/opt/beam4pm"
+
+[manufacturing]
+manifest = "ggen.toml"
+ontology = "ontology.ttl"
+workflow = ".github/workflows/ggen-ecosystem-sync.yml"
+container_workflow = ".github/workflows/ggen-ecosystem-container.yml"
+dockerfile = "Dockerfile"
+bootstrap_receipt = "receipts/bootstrap-ggen-ecosystem-sync.json"
+consumer_cli = "bin/ggen-ecosystem"
+
+[catalog]
+owner = "seanchatmangpt"
+visibility = "public"
+mode = "complete-owner-catalog"
+private_identity_projection = false
+standing = "PARTIAL_ALIVE"
+observation_scope = "owner-census-2026-08-28"
+observed_public_repositories = 300
+observed_private_repositories = 78
+observed_total_owned_repositories = 378
+census_date = "2026-08-28"
+census_base_main_sha = "c1bb4b8a25fe73c54c16f95d4aaac6710ea49833"
+census_receipt = "receipts/github-ecosystem-census-2026-08-28.json"
